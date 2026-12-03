@@ -1,0 +1,41 @@
+
+# Python virtual environment
+.venv/
+venv/
+
+# Secret API keys
+.env
+.env.*
+!.env.example
+
+# Python cache files
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Frontend dependencies and build files
+node_modules/
+dist/
+build/
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# User-uploaded documents and generated files
+uploads/
+outputs/
+
+# Vector database storage
+vector_store/
+chroma_db/
+
+# Application logs
+logs/
+*.log
+
+# Editor and operating system files
+.vscode/
+.DS_Store
+Thumbs.db

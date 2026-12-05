@@ -13,7 +13,9 @@ from backend.core.publishers import (
     get_available_publishers
 )
 
-
+from backend.rag.retrieval_service import (
+    retrieve_document_evidence
+)
 # Initialize our custom MCP server
 mcp = FastMCP("Verified Research Assistant")
 
@@ -118,6 +120,37 @@ def get_publishers() -> list[str]:
     """
 
     return get_available_publishers()
+
+
+# TOOL 5: Search uploaded research documents
+@mcp.tool
+def search_document(
+    query: str,
+    document_id: str,
+    limit: int = 5
+) -> dict:
+    """
+    Retrieve semantically relevant evidence from an
+    already indexed research PDF.
+
+    Returns original source passages, PDF page numbers
+    and semantic similarity scores.
+    """
+
+    # Execute our existing RAG retrieval service
+    result = retrieve_document_evidence(
+        query=query,
+        document_id=document_id,
+        limit=limit
+    )
+
+    # Convert Pydantic objects into JSON-compatible data
+    result["evidence"] = [
+        item.model_dump(mode="json")
+        for item in result["evidence"]
+    ]
+
+    return result
 
 
 # Start the MCP server using standard input/output

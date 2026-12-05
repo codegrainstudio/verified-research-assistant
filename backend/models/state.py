@@ -13,9 +13,13 @@ from backend.models.schemas import (
 
 # Shared state used by all agents in the LangGraph workflow
 class AgentState(TypedDict):
-
+    
+    retry_evidence_ids: list[str]
     # Original user input
     research_question: str
+    
+    # Optional uploaded research document
+    document_id: str | None
 
     # Input validation and human approval
     input_valid: bool
@@ -44,33 +48,41 @@ class AgentState(TypedDict):
     status: str
     execution_logs: list[str]
     errors: list[str]
-
+    candidate_claims: list[str]
+    
     # API token usage and estimated cost tracking
     input_tokens: int
     output_tokens: int
     total_tokens: int
     estimated_cost: float
+    embedding_tokens: int
 
+    #retry 
+    retry_queries: list[str]
 
-def initialize_state(question: str) -> AgentState:
+def initialize_state(
+    question: str,
+    document_id: str | None = None
+) -> AgentState:
     """
     Create a fresh shared state for every new research request.
     """
 
     return {
         "research_question": question,
-
+        "document_id": document_id,
         "input_valid": False,
         "clarification_message": None,
         "approved": False,
 
         "research_plan": None,
-
+        "candidate_claims": [],
         "papers": [],
         "evidence": [],
-
+        "retry_evidence_ids": [],
         "verified_claims": [],
         "unsupported_claims": [],
+        "retry_queries": [],
 
         "retry_count": 0,
 
@@ -80,9 +92,10 @@ def initialize_state(question: str) -> AgentState:
         "status": "initialized",
         "execution_logs": [],
         "errors": [],
-
+        "embedding_tokens": 0,
         "input_tokens": 0,
         "output_tokens": 0,
         "total_tokens": 0,
         "estimated_cost": 0.0
+    
     }

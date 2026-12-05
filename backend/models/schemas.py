@@ -103,3 +103,18 @@ class ResearchReport(BaseModel):
     claims: list[VerifiedClaim]
     references: list[ResearchPaper]
     limitations: list[str] = Field(default_factory=list)
+
+
+# Represents an individual text passage from a document
+class DocumentChunk(BaseModel):
+
+    chunk_id: str
+
+    document_id: str
+    filename: str
+
+    page_number: int
+    chunk_index: int
+
+    text: str
+    word_count: int

@@ -41,3 +41,6 @@ logs/
 Thumbs.db
 /sample.pdf
 /sample.pdf
+
+# Persistent workflow checkpoints
+data/checkpoints.sqlite3*

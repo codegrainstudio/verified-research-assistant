@@ -1,4 +1,8 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
+
+from backend.services.paper_service import normalize_doi
+from backend.services.evidence_integrity_service import check_integrity_cached
 
 from backend.models.slr_schemas import (
     SLRReviewResult,
@@ -80,6 +84,32 @@ def extract_study_data(
     total_tokens = 0
     estimated_cost = 0.0
 
+    # Check each unique DOI once, with bounded concurrency.
+    # Human inclusion is kept in the review audit trail; it is not
+    # equivalent to permission to use a publication as verified evidence.
+    included_dois = list(dict.fromkeys(
+        doi
+        for record in review.records
+        if record.final_decision == "include"
+        if (doi := normalize_doi(record.paper.doi))
+    ))
+
+    integrity_results = {}
+
+    if included_dois:
+        with ThreadPoolExecutor(
+            max_workers=min(3, len(included_dois))
+        ) as executor:
+            futures = {
+                doi: executor.submit(check_integrity_cached, doi)
+                for doi in included_dois
+            }
+            for doi, future in futures.items():
+                try:
+                    integrity_results[doi] = future.result()
+                except Exception:
+                    integrity_results[doi] = None
+
     # Process only included research records
     for record in review.records:
 
@@ -87,6 +117,34 @@ def extract_study_data(
             continue
 
         paper = record.paper
+        doi = normalize_doi(paper.doi)
+        integrity = integrity_results.get(doi)
+
+        # Fail closed: missing DOI, unavailable checks, corrections,
+        # retractions and other non-clear results cannot enter extraction.
+        if not doi:
+            reason = "Publication DOI unavailable; integrity not established."
+        elif integrity is None:
+            reason = "Publication integrity check unavailable."
+        elif (
+            integrity.status != "no_issues_found"
+            or integrity.errors
+            or not integrity.safe_to_use_as_evidence
+        ):
+            reason = f"Publication integrity not cleared: {integrity.status}."
+        else:
+            reason = None
+
+        if reason:
+            errors.append(f"SLR integrity screening: {record.record_id}: {reason}")
+            studies[record.record_id] = ExtractedStudy(
+                record_id=record.record_id,
+                paper=paper,
+                evidence_level="unavailable",
+                status="no_evidence",
+                warnings=[reason]
+            )
+            continue
 
         abstract = (
             paper.abstract or ""

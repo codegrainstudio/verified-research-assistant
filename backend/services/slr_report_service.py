@@ -103,7 +103,8 @@ def generate_slr_report(
         (
             "The review uses metadata screening, "
             "semantic screening where performed, "
-            "human review and evidence-based synthesis."
+            "human review, publication integrity screening before extraction, "
+            "and evidence-based synthesis."
         ),
 
         "## 3. Inclusion Criteria"
@@ -291,6 +292,12 @@ def generate_slr_report(
         limitations.extend(
             synthesis.limitations
         )
+
+    # Keep extracted evidence warnings visible in the final report.
+    # Human-included papers can still have unavailable evidence.
+    for row in matrix.rows:
+        for warning in row.warnings:
+            limitations.append(f"{row.record_id}: {warning}")
 
     for limitation in dict.fromkeys(limitations):
 

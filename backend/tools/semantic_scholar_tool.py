@@ -1,6 +1,7 @@
 
 import os
 import requests
+from backend.core.http_client import retrying_get
 from dotenv import load_dotenv
 
 from backend.models.schemas import ResearchPaper
@@ -21,7 +22,10 @@ SEMANTIC_SCHOLAR_URL = (
 
 def search_semantic_scholar(
     query: str,
-    limit: int = 15
+    limit: int = 15,
+    year_from: int | None = None,
+    year_to: int | None = None,
+    open_access_only: bool = False
 ) -> list[ResearchPaper]:
     """
     Retrieve relevant research papers from Semantic Scholar
@@ -41,9 +45,21 @@ def search_semantic_scholar(
         "limit": limit,
         "fields": (
             "paperId,title,authors,year,abstract,"
-            "externalIds,url,openAccessPdf"
+            "externalIds,url,openAccessPdf,"
+            "citationCount,isOpenAccess,"
+            "publicationDate,venue"
         )
     }
+
+    # Apply publication year filters
+    if year_from or year_to:
+        params["year"] = (
+            f"{year_from or ''}-{year_to or ''}"
+        )
+
+    # Apply open-access filter
+    if open_access_only:
+        params["openAccessPdf"] = ""
 
     # Use an API key if available
     headers = {}
@@ -52,11 +68,11 @@ def search_semantic_scholar(
         headers["x-api-key"] = SEMANTIC_SCHOLAR_API_KEY
 
     # Send search request
-    response = requests.get(
+    response = retrying_get(
         SEMANTIC_SCHOLAR_URL,
         params=params,
         headers=headers,
-        timeout=60
+        timeout=(5, 20)
     )
 
     # Handle API rate limits
@@ -101,7 +117,13 @@ def search_semantic_scholar(
             doi=external_ids.get("DOI"),
             url=item.get("url"),
             pdf_url=pdf_info.get("url"),
-            source="Semantic Scholar"
+            citation_count=item.get("citationCount"),
+            citation_count_source="Semantic Scholar" if item.get("citationCount") is not None else None,
+is_open_access=item.get("isOpenAccess"),
+publication_date=item.get("publicationDate"),
+journal=item.get("venue"),
+source="Semantic Scholar",
+retrieval_sources=["Semantic Scholar"]
         )
 
         papers.append(paper)

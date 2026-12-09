@@ -58,13 +58,17 @@ def paper_to_evidence(
     ).hexdigest()
 
     return Evidence(
-        evidence_id=f"PAPER-{identifier}",
-        source_id=source_id,
-        source_title=paper.title,
-        passage=paper.abstract,
-        source_url=paper.url,
-        page_number=None
-    )
+    evidence_id=f"PAPER-{identifier}",
+    source_id=source_id,
+    source_title=paper.title,
+    passage=paper.abstract,
+    source_url=paper.url,
+    page_number=None,
+
+    # Preserve DOI and actual evidence type
+    source_doi=paper.doi,
+    source_kind="academic_abstract"
+)
 
 
 async def researcher_agent_node(

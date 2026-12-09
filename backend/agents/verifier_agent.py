@@ -2,7 +2,9 @@
 import json
 
 from backend.models.state import AgentState
-
+from backend.services.evidence_integrity_service import (
+    screen_evidence
+)
 from backend.models.schemas import (
     CandidateClaims,
     VerificationOutput,
@@ -176,10 +178,48 @@ def verifier_agent_node(state: AgentState) -> dict:
     # Select evidence for verification
     selected_evidence = select_verification_evidence(state)
 
+    # Screen publications before LLM verification
+    screening = screen_evidence(selected_evidence)
+    selected_evidence = screening["accepted"]
+
     logs.append(
-    f"Verifier Agent: Selected "
-    f"{len(selected_evidence)} evidence passages."
-)
+        f"Integrity screening: "
+        f"{screening['total_accepted']} accepted, "
+        f"{screening['total_excluded']} excluded."
+    )
+    logs.extend(screening["warnings"])
+
+    # Avoid unnecessary LLM costs when no evidence passes
+    if not selected_evidence:
+        claims = state.get("candidate_claims", [])
+        verified_claims = [
+            VerifiedClaim(
+                claim_id=f"C{index:03d}",
+                claim=claim,
+                status="insufficient_evidence",
+                evidence_ids=[],
+                explanation=(
+                    "No evidence passed the publication "
+                    "integrity screening."
+                )
+            )
+            for index, claim in enumerate(claims, start=1)
+        ]
+
+        return {
+            "status": "verification_needs_research",
+            "current_agent": "verifier",
+            "candidate_claims": claims,
+            "verified_claims": verified_claims,
+            "unsupported_claims": claims,
+            "execution_logs": logs,
+            "errors": errors
+        }
+
+    logs.append(
+        f"Verifier Agent: Selected "
+        f"{len(selected_evidence)} evidence passages."
+    )
 
     evidence_map = {}
     evidence_context = []
@@ -197,16 +237,40 @@ def verifier_agent_node(state: AgentState) -> dict:
         ]
 
         evidence_map[alias] = {
-            "original_id": item.evidence_id,
-            "passage": passage
-        }
+
+    "original_id": item.evidence_id,
+
+    "passage": passage,
+
+    "source_title": item.source_title,
+
+    "source_url": item.source_url,
+
+    "source_doi": item.source_doi,
+
+    "page_number": item.page_number,
+
+    "source_kind": item.source_kind,
+
+    "integrity_status": item.integrity_status
+
+}
 
         evidence_context.append({
-            "evidence_id": alias,
-            "source": item.source_title,
-            "page_number": item.page_number,
-            "passage": passage
-        })
+
+    "evidence_id": alias,
+
+    "source": item.source_title,
+
+    "page_number": item.page_number,
+
+    "source_kind": item.source_kind,
+
+    "integrity_status": item.integrity_status,
+
+    "passage": passage
+
+})
 
     # Preserve cumulative token usage
     working_state = dict(state)
@@ -366,11 +430,32 @@ def verifier_agent_node(state: AgentState) -> dict:
                         continue
 
                     valid_quotes.append({
-                        "evidence_id": (
-                            source["original_id"]
-                        ),
-                        "quote": reference.quote
-                    })
+
+    "evidence_id": source["original_id"],
+
+    "quote": reference.quote,
+
+    "source_title": source["source_title"],
+
+    "source_url": source["source_url"] or "",
+
+    "source_doi": source["source_doi"] or "",
+
+    "page_number": (
+
+        str(source["page_number"])
+
+        if source["page_number"] is not None
+
+        else ""
+
+    ),
+
+    "source_kind": source["source_kind"],
+
+    "integrity_status": source["integrity_status"]
+
+})
 
                 # Fail closed for invalid evidence
                 if invalid_reference or (

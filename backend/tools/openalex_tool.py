@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 
 from backend.models.schemas import ResearchPaper
 
-
+from backend.core.http_client import retrying_get
 # Load optional OpenAlex API key
 load_dotenv()
 
@@ -25,10 +25,10 @@ def make_openalex_request(url: str, params: dict) -> dict:
     if OPENALEX_API_KEY:
         params["api_key"] = OPENALEX_API_KEY
 
-    response = requests.get(
+    response = retrying_get(
         url,
         params=params,
-        timeout=60
+        timeout=(5, 20)
     )
 
     if response.status_code == 429:
@@ -244,6 +244,7 @@ def search_openalex(
             journal=source_info.get("display_name"),
             publication_type=item.get("type"),
             citation_count=item.get("cited_by_count"),
+            	citation_count_source="OpenAlex" if item.get("cited_by_count") is not None else None,
             is_open_access=open_access.get("is_oa"),
 
             source="OpenAlex",

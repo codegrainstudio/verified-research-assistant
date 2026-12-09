@@ -340,7 +340,52 @@ def main():
         bundle.evidence for bundle in bundles
     ), "No usable external evidence was retrieved."
 
-    assert not audit.errors, audit.errors
+        # Allow known external academic database timeouts only.
+    allowed_sources = {
+        "arXiv",
+        "OpenAlex",
+        "Crossref",
+        "PubMed",
+        "Europe PMC",
+        "CORE",
+        "Semantic Scholar",
+        "DataCite"
+    }
+
+    unexpected_errors = []
+
+    for error in audit.errors:
+
+        source, separator, error_type = error.partition(":")
+
+        if (
+            separator
+            and source.strip() in allowed_sources
+            and error_type.strip() in {
+                "ReadTimeout",
+                "ConnectTimeout"
+            }
+        ):
+            print("External API warning:", error)
+
+        else:
+            unexpected_errors.append(error)
+
+    # Unexpected application errors must still fail.
+    assert not unexpected_errors, unexpected_errors
+
+    # Require at least one meaningful evidence assessment.
+    assert (
+        audit.supported_claims
+        + audit.partially_supported_claims
+        + audit.contradicted_claims
+        + audit.conflicting_evidence_claims
+    ) > 0, "No substantive evidence assessment was completed."
+
+    if audit.errors:
+        print("Partial external API failure handling: PASS")
+    else:
+        print("External API availability: PASS")
 
     print("\nPDF claim extraction: PASS")
     print("External academic evidence retrieval: PASS")

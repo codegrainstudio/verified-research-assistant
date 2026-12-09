@@ -193,25 +193,37 @@ def writer_agent_node(state: AgentState) -> dict:
             )
 
         # Include only papers cited in the final report
-        cited_source_ids = {
-            item.source_id
-            for item in cited_evidence
-        }
-
-        references = []
-        seen_sources = set()
+        # Index retrieved papers by their controlled source identifiers
+        paper_map = {}
 
         for item in state.get("papers", []):
 
             paper = ResearchPaper.model_validate(item)
+
             source_id = get_paper_source_id(paper)
 
+            if source_id not in paper_map:
+
+                paper_map[source_id] = paper
+
+        # Preserve academic paper metadata in citation appearance order
+        references = []
+
+        seen_sources = set()
+
+        for item in cited_evidence:
+
+            source_id = item.source_id
+
             if (
-                source_id in cited_source_ids
+                source_id in paper_map
                 and source_id not in seen_sources
             ):
 
-                references.append(paper)
+                references.append(
+                    paper_map[source_id]
+                )
+
                 seen_sources.add(source_id)
 
         # Record incomplete research transparently

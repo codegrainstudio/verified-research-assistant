@@ -85,7 +85,10 @@ def retrieve_document_evidence(
             # Local documents do not require public URLs
             source_url=None,
 
-            page_number=chunk["page_number"]
+            page_number=chunk["page_number"],
+
+            source_kind="uploaded_pdf"
+            
         )
 
         evidence_list.append(evidence)

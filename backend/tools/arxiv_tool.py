@@ -48,7 +48,7 @@ def make_arxiv_request(params: dict) -> bytes:
                 headers={
                     "User-Agent": "VerifiedResearchAssistant/1.0"
                 },
-                timeout=60
+                timeout=(5, 25)
             )
 
         finally:

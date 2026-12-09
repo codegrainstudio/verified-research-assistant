@@ -1,5 +1,6 @@
 
 import requests
+from backend.core.http_client import retrying_get
 from urllib.parse import quote
 
 from backend.models.schemas import ResearchPaper
@@ -86,6 +87,7 @@ def parse_crossref_paper(item: dict) -> ResearchPaper:
 
         # Number of citations indexed by Crossref
         citation_count=item.get("is-referenced-by-count"),
+        	citation_count_source="Crossref" if item.get("is-referenced-by-count") is not None else None,
 
         # Unknown unless verified by another source
         is_open_access=None,
@@ -108,12 +110,12 @@ def verify_doi(doi: str) -> ResearchPaper | None:
 
     encoded_doi = quote(doi, safe="/")
 
-    response = requests.get(
+    response = retrying_get(
         f"{CROSSREF_API_URL}/{encoded_doi}",
         headers={
             "User-Agent": "VerifiedResearchAssistant/1.0"
         },
-        timeout=30
+        timeout=(5, 20)
     )
 
     if response.status_code == 404:
@@ -168,7 +170,7 @@ def search_crossref(
     # Retrieve relevant candidates before applying local sorting
     params = {
     "query.bibliographic": query,
-    "rows": min(limit * 10, 100),
+    "rows": min(limit * 3, 60),
     "sort": "score",
     "order": "desc"
 }
@@ -201,13 +203,13 @@ def search_crossref(
         params["filter"] = ",".join(filters)
 
     # Send the request to Crossref
-    response = requests.get(
+    response = retrying_get(
         CROSSREF_API_URL,
         params=params,
         headers={
             "User-Agent": "VerifiedResearchAssistant/1.0"
         },
-        timeout=30
+        timeout=(5, 15)
     )
 
     # Detect API rate limits
@@ -270,7 +272,11 @@ def search_crossref(
     if sort_by == "citations":
 
         relevant_papers.sort(
-            key=lambda paper: paper.citation_count or 0,
+            key=lambda paper: (
+    paper.citation_count
+    if paper.citation_count is not None
+    else -1
+),
             reverse=True
         )
 

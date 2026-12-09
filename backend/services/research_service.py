@@ -3,12 +3,20 @@ import time
 
 from concurrent.futures import ThreadPoolExecutor
 
+from fastapi import params
+import os
 from backend.tools.arxiv_tool import search_arxiv
 from backend.tools.openalex_tool import search_openalex
 from backend.tools.crossref_tool import search_crossref
 from backend.tools.pubmed_tool import search_pubmed
 from backend.tools.europe_pmc_tool import search_europe_pmc
+from backend.tools.semantic_scholar_tool import (
+    search_semantic_scholar
+)
 
+from backend.tools.core_tool import search_core
+
+from backend.tools.datacite_tool import search_datacite
 from backend.services.paper_service import (
     remove_duplicates,
     calculate_relevance
@@ -19,7 +27,7 @@ from backend.core.config import DEFAULT_PAPER_LIMIT
 
 
 # Maximum number of concurrent research workers
-MAX_WORKERS = 3
+MAX_WORKERS = 4
 
 
 # Registry of available research tools
@@ -28,7 +36,10 @@ RESEARCH_SOURCES = {
     "OpenAlex": search_openalex,
     "Crossref": search_crossref,
     "PubMed": search_pubmed,
-    "Europe PMC": search_europe_pmc
+    "Europe PMC": search_europe_pmc,
+    "Semantic Scholar": search_semantic_scholar,
+    "CORE": search_core,
+    "DataCite": search_datacite
 }
 
 
@@ -39,7 +50,8 @@ def execute_source(
     publisher_id: str | None,
     year_from: int | None,
     year_to: int | None,
-    open_access_only: bool
+    open_access_only: bool,
+    sort_by: str = "relevance"
 ) -> dict:
     """
     Execute an individual academic source and
@@ -63,13 +75,19 @@ def execute_source(
 
             params["publisher_id"] = publisher_id
             params["open_access_only"] = open_access_only
+            params["sort_by"] = sort_by
+
+        elif source_name == "Crossref":
+            params["sort_by"] = sort_by
+
+        elif source_name == "arXiv":
             params["sort_by"] = "relevance"
 
-        elif source_name in {"arXiv", "Crossref"}:
-
-            params["sort_by"] = "relevance"
-
-        elif source_name == "Europe PMC":
+        elif source_name in {
+            "Europe PMC",
+            "Semantic Scholar",
+            "CORE"
+        }:
 
             params["open_access_only"] = open_access_only
 
@@ -136,12 +154,26 @@ def search_research_papers(
     if sort_by not in {"relevance", "recent", "citations"}:
         raise ValueError("Invalid sorting option.")
 
-    # Select research sources
-    selected_sources = (
-        list(RESEARCH_SOURCES.keys())
-        if sources is None
-        else list(dict.fromkeys(sources))
-    )
+    # Select configured research sources by default.
+    if sources is None:
+        selected_sources = [
+            source
+            for source in RESEARCH_SOURCES
+            if not (
+                source == "Semantic Scholar"
+                and not os.getenv(
+                    "SEMANTIC_SCHOLAR_API_KEY", ""
+                ).strip()
+            )
+            and not (
+                source == "CORE"
+                and not os.getenv(
+                    "CORE_API_KEY", ""
+                ).strip()
+            )
+        ]
+    else:
+        selected_sources = list(dict.fromkeys(sources))
 
     if not selected_sources:
         raise ValueError("Select at least one research source.")
@@ -187,39 +219,41 @@ def search_research_papers(
         with ThreadPoolExecutor(max_workers=workers) as executor:
 
             # Submit individual search tasks
-            futures = {
-                source: executor.submit(
-                    execute_source,
-                    source,
-                    query,
-                    candidate_limit,
-                    publisher_id,
-                    year_from,
-                    year_to,
-                    open_access_only
-                )
-                for source in selected_sources
-            }
+           futures = {
+        source: executor.submit(
+        execute_source,
+        source,
+        query,
+        candidate_limit,
+        publisher_id,
+        year_from,
+        year_to,
+        open_access_only,
+        sort_by
+    )
+    for source in selected_sources
+}
 
             # Collect results in a consistent source order
-            for source, future in futures.items():
+        for source, future in futures.items():
 
                 execution_results[source] = future.result()
 
     else:
 
-        # Sequential execution for comparison and testing
+    # Sequential execution for comparison and testing
         for source in selected_sources:
 
             execution_results[source] = execute_source(
-                source,
-                query,
-                candidate_limit,
-                publisher_id,
-                year_from,
-                year_to,
-                open_access_only
-            )
+            source,
+            query,
+            candidate_limit,
+            publisher_id,
+            year_from,
+            year_to,
+            open_access_only,
+            sort_by
+        )
 
     # Combine individual source results
     for source, result in execution_results.items():

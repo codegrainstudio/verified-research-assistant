@@ -1,6 +1,7 @@
 
 import time
 import requests
+from backend.core.http_client import retrying_get
 import xml.etree.ElementTree as ET
 
 from backend.models.schemas import ResearchPaper
@@ -57,10 +58,10 @@ def search_pubmed(
         )
 
     # Send search request
-    response = requests.get(
+    response = retrying_get(
         f"{PUBMED_API_URL}/esearch.fcgi",
         params=search_params,
-        timeout=30
+        timeout=(5, 25)
     )
 
     response.raise_for_status()
@@ -82,10 +83,10 @@ def search_pubmed(
         "tool": "VerifiedResearchAssistant"
     }
 
-    response = requests.get(
+    response = retrying_get(
         f"{PUBMED_API_URL}/efetch.fcgi",
         params=fetch_params,
-        timeout=60
+        timeout=(5, 25)
     )
 
     response.raise_for_status()

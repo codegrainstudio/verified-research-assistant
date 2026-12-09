@@ -1,4 +1,6 @@
 from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from backend.models.schemas import ResearchPaper
 
@@ -38,6 +40,7 @@ papers = [
     ResearchPaper(
 
         paper_id="P001",
+        doi="10.0000/test-rag-001",
 
         title="RAG Factual Accuracy Study",
 
@@ -64,6 +67,7 @@ papers = [
 
         paper_id="P002",
 
+        doi="10.0000/test-rag-002",
         title="Clinical RAG Applications",
 
         year=2025,
@@ -177,6 +181,16 @@ mock_response = {
 
 
 with patch(
+    "backend.services.study_extraction_service."
+    "check_integrity_cached",
+
+    return_value=SimpleNamespace(
+        status="no_issues_found",
+        errors=[],
+        safe_to_use_as_evidence=True
+    )
+
+) as mock_integrity, patch(
 
     "backend.services.study_extraction_service."
     "generate_structured_response",
@@ -187,6 +201,7 @@ with patch(
 
     result = extract_study_data(review)
 
+    assert mock_integrity.call_count == 2
     assert mock_llm.call_count == 1
 
 

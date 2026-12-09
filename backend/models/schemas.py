@@ -31,6 +31,7 @@ class ResearchPaper(BaseModel):
 
     # Citation and accessibility information
     citation_count: int | None = None
+    citation_count_source: str | None = None
     is_open_access: bool | None = None
 
     # Search and ranking information
@@ -69,6 +70,7 @@ class ResearchPlan(BaseModel):
 
 # Stores traceable evidence retrieved from a source
 class Evidence(BaseModel):
+
     evidence_id: str
     source_id: str
     source_title: str
@@ -76,6 +78,173 @@ class Evidence(BaseModel):
     source_url: str | None = None
     page_number: int | None = None
 
+    # Additional evidence traceability
+    source_doi: str | None = None
+
+    source_kind: Literal[
+        "academic_abstract",
+        "academic_full_text",
+        "uploaded_pdf",
+        "web",
+        "unknown"
+    ] = "unknown"
+
+    # Publication integrity screening
+    integrity_status: str = "not_checked"
+class Evidence(BaseModel):
+
+    evidence_id: str
+    source_id: str
+    source_title: str
+    passage: str
+    source_url: str | None = None
+    page_number: int | None = None
+
+    # Additional evidence traceability
+    source_doi: str | None = None
+
+    source_kind: Literal[
+        "academic_abstract",
+        "academic_full_text",
+        "uploaded_pdf",
+        "web",
+        "unknown"
+    ] = "unknown"
+
+    # Publication integrity screening
+    integrity_status: str = "not_checked"
+class Evidence(BaseModel):
+
+    evidence_id: str
+    source_id: str
+    source_title: str
+    passage: str
+    source_url: str | None = None
+    page_number: int | None = None
+
+    # Additional evidence traceability
+    source_doi: str | None = None
+
+    source_kind: Literal[
+        "academic_abstract",
+        "academic_full_text",
+        "uploaded_pdf",
+        "web",
+        "unknown"
+    ] = "unknown"
+
+    # Publication integrity screening
+    integrity_status: str = "not_checked"
+class Evidence(BaseModel):
+
+    evidence_id: str
+    source_id: str
+    source_title: str
+    passage: str
+    source_url: str | None = None
+    page_number: int | None = None
+
+    # Additional evidence traceability
+    source_doi: str | None = None
+
+    source_kind: Literal[
+        "academic_abstract",
+        "academic_full_text",
+        "uploaded_pdf",
+        "web",
+        "unknown"
+    ] = "unknown"
+
+    # Publication integrity screening
+    integrity_status: str = "not_checked"
+class Evidence(BaseModel):
+
+    evidence_id: str
+    source_id: str
+    source_title: str
+    passage: str
+    source_url: str | None = None
+    page_number: int | None = None
+
+    # Additional evidence traceability
+    source_doi: str | None = None
+
+    source_kind: Literal[
+        "academic_abstract",
+        "academic_full_text",
+        "uploaded_pdf",
+        "web",
+        "unknown"
+    ] = "unknown"
+
+    # Publication integrity screening
+    integrity_status: str = "not_checked"
+class Evidence(BaseModel):
+
+    evidence_id: str
+    source_id: str
+    source_title: str
+    passage: str
+    source_url: str | None = None
+    page_number: int | None = None
+
+    # Additional evidence traceability
+    source_doi: str | None = None
+
+    source_kind: Literal[
+        "academic_abstract",
+        "academic_full_text",
+        "uploaded_pdf",
+        "web",
+        "unknown"
+    ] = "unknown"
+
+    # Publication integrity screening
+    integrity_status: str = "not_checked"
+class Evidence(BaseModel):
+
+    evidence_id: str
+    source_id: str
+    source_title: str
+    passage: str
+    source_url: str | None = None
+    page_number: int | None = None
+
+    # Additional evidence traceability
+    source_doi: str | None = None
+
+    source_kind: Literal[
+        "academic_abstract",
+        "academic_full_text",
+        "uploaded_pdf",
+        "web",
+        "unknown"
+    ] = "unknown"
+
+    # Publication integrity screening
+    integrity_status: str = "not_checked"
+class Evidence(BaseModel):
+
+    evidence_id: str
+    source_id: str
+    source_title: str
+    passage: str
+    source_url: str | None = None
+    page_number: int | None = None
+
+    # Additional evidence traceability
+    source_doi: str | None = None
+
+    source_kind: Literal[
+        "academic_abstract",
+        "academic_full_text",
+        "uploaded_pdf",
+        "web",
+        "unknown"
+    ] = "unknown"
+
+    # Publication integrity screening
+    integrity_status: str = "not_checked"
 
 # Stores the verification result of an individual claim
 class VerifiedClaim(BaseModel):

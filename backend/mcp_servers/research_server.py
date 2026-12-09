@@ -33,12 +33,14 @@ def search_papers(
     sort_by: str = "relevance"
 ) -> dict:
     """
-    Search academic research papers using arXiv,
-    OpenAlex, Crossref, PubMed and Europe PMC.
+Search academic research papers using arXiv,
+OpenAlex, Crossref, PubMed, Europe PMC,
+Semantic Scholar, CORE and DataCite.
 
-    Supports publisher filtering, publication years,
-    open-access filtering and relevance-based ranking.
-    """
+Supports source selection, publisher filtering,
+publication years, open-access filtering,
+metadata merging and relevance-based ranking.
+"""
 
     # Execute our existing unified research engine
     result = search_research_papers(

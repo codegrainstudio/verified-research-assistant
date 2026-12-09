@@ -77,7 +77,6 @@ def merge_papers(
         "publication_type",
         "publication_date",
         "journal_reference",
-        "citation_count",
         "year"
     ]
 
@@ -89,6 +88,14 @@ def merge_papers(
         if primary_value is None or primary_value == "":
             setattr(merged, field, secondary_value)
 
+    # Preserve citation count and its original source together
+    if merged.citation_count is None:
+        merged.citation_count = secondary.citation_count
+        merged.citation_count_source = secondary.citation_count_source
+
+    if merged.citation_count is None:
+        merged.citation_count_source = None
+    
     # Preserve available author information
     if not merged.authors:
         merged.authors = secondary.authors.copy()
@@ -123,7 +130,8 @@ def remove_duplicates(
     papers: list[ResearchPaper]
 ) -> list[ResearchPaper]:
     """
-    Detect duplicate papers using DOI and normalized titles.
+    Remove duplicate publications without incorrectly
+    merging different papers that share the same title.
     """
 
     unique_papers = []
@@ -133,44 +141,87 @@ def remove_duplicates(
         doi = normalize_doi(paper.doi)
         title = normalize_title(paper.title)
 
-        duplicate_index = None
+        authors = [
+            normalize_title(name)
+            for name in paper.authors
+            if name.strip()
+        ]
 
-        # Compare the current paper with existing papers
+        duplicate_index = None
+        fallback_matches = []
+
         for index, existing in enumerate(unique_papers):
 
             existing_doi = normalize_doi(existing.doi)
-            existing_title = normalize_title(existing.title)
 
-            same_doi = bool(
-                doi and existing_doi and doi == existing_doi
+            # Detect repeated records from the same database
+            same_source_record = (
+                bool(paper.paper_id)
+                and paper.paper_id == existing.paper_id
+                and paper.source == existing.source
+                and title == normalize_title(existing.title)
             )
 
-            same_title = bool(
-                title and title == existing_title
-            )
-
-            # Conflicting DOIs should not be merged by title alone
             conflicting_dois = bool(
                 doi and existing_doi and doi != existing_doi
             )
 
-            if same_doi or (
-                same_title and not conflicting_dois
-            ):
+            if same_source_record and not conflicting_dois:
                 duplicate_index = index
                 break
 
-        # Add a new unique paper
+            # Exact DOI match takes priority
+            if doi and existing_doi:
+
+                if doi == existing_doi:
+                    duplicate_index = index
+                    break
+
+                # Different DOIs identify separate records
+                continue
+
+            existing_title = normalize_title(existing.title)
+
+            existing_authors = [
+                normalize_title(name)
+                for name in existing.authors
+                if name.strip()
+            ]
+
+            # Require stronger identity matching
+            # when either publication has no DOI
+            same_title = bool(
+                title and title == existing_title
+            )
+
+            same_authors = bool(
+                authors
+                and existing_authors
+                and authors == existing_authors
+            )
+
+            same_year = (
+                paper.year is not None
+                and existing.year is not None
+                and paper.year == existing.year
+            )
+
+            if same_title and same_authors and same_year:
+                fallback_matches.append(index)
+
+        # Only accept an unambiguous fallback match
         if duplicate_index is None:
+            if len(fallback_matches) == 1:
+                duplicate_index = fallback_matches[0]
+
+        if duplicate_index is None:
+
             unique_papers.append(paper)
 
-        # Keep the duplicate with more complete metadata
         else:
-            existing = unique_papers[duplicate_index]
 
-            # Merge useful metadata from duplicate records
             unique_papers[duplicate_index] = merge_papers(
-                existing,
+                unique_papers[duplicate_index],
                 paper
             )
 

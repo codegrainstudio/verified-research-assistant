@@ -1,4 +1,5 @@
 from unittest.mock import patch
+from types import SimpleNamespace
 
 from backend.models.schemas import (
     ResearchPaper,
@@ -50,6 +51,7 @@ papers = [
     ResearchPaper(
 
         paper_id="P001",
+        doi="10.0000/slr-test-001",
 
         title="Dense Retrieval for RAG",
 
@@ -64,6 +66,7 @@ papers = [
     ResearchPaper(
 
         paper_id="P002",
+        doi="10.0000/slr-test-002",
 
         title="Graph-Based RAG",
 
@@ -266,8 +269,16 @@ def mock_response(parsed):
     }
 
 
-# STEP 8: Execute real agent logic with mocked LLM responses
+# STEP 8: Execute agent logic with mocked LLM and integrity responses.
+# The test DOIs are synthetic and are never sent to academic databases.
 with patch(
+    "backend.services.evidence_integrity_service.check_integrity_cached",
+    return_value=SimpleNamespace(
+        status="no_issues_found",
+        errors=[],
+        safe_to_use_as_evidence=True
+    )
+), patch(
 
     "backend.agents.verifier_agent."
     "generate_structured_response",
@@ -349,6 +360,10 @@ assert result["unsupported_claims"] == 1
 assert len(report.evidence_references) == 2
 
 assert len(report.references) == 2
+assert {item.source_doi for item in report.evidence_references} == {
+    "10.0000/slr-test-001", "10.0000/slr-test-002"
+}
+assert all(item.source_kind == "academic_abstract" for item in report.evidence_references)
 
 assert "100% accuracy" not in report.summary
 
@@ -366,6 +381,7 @@ print("Writer Agent integration: PASS")
 print("Unsupported claim exclusion: PASS")
 
 print("Citation integrity: PASS")
+print("DOI and evidence provenance: PASS")
 
 print("Methodological limitations: PASS")
 

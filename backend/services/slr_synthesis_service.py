@@ -1,5 +1,8 @@
 from backend.models.state import initialize_state
 
+from backend.services.paper_service import normalize_doi
+from backend.services.evidence_integrity_service import screen_evidence
+
 from backend.models.schemas import (
     Evidence,
     ResearchReport
@@ -96,6 +99,7 @@ def generate_literature_synthesis(
         )
 
     evidence = []
+    evidence_papers = {}
 
     warnings = []
 
@@ -105,6 +109,25 @@ def generate_literature_synthesis(
         paper = approved_records[
             row.record_id
         ].paper
+
+        # Only successful, integrity-screened extraction rows can be used.
+        if (
+            row.evidence_level != "abstract"
+            or row.extraction_status not in {
+                "extracted", "partially_extracted"
+            }
+        ):
+            warnings.append(
+                f"{row.record_id}: No usable extracted evidence."
+            )
+            continue
+
+        doi = normalize_doi(paper.doi)
+        if not doi:
+            warnings.append(
+                f"{row.record_id}: DOI unavailable; synthesis blocked."
+            )
+            continue
 
         abstract = normalize_text(
             paper.abstract or ""
@@ -157,12 +180,56 @@ def generate_literature_synthesis(
 
                 passage="\n".join(passages),
 
-                source_url=paper.url,
-
+                source_url=paper.url or f"https://doi.org/{doi}",
+                source_doi=doi,
+                source_kind="academic_abstract",
                 page_number=None
 
             )
         )
+
+        evidence_papers[f"SLR-{row.record_id}"] = paper
+
+    # Recheck the gate before any claim-generation or verification call.
+    # The integrity service caches completed checks, so valid repeated
+    # checks do not require duplicate network requests within the TTL.
+    screening = screen_evidence(evidence)
+    warnings.extend(screening["warnings"])
+
+    for item in screening["accepted"]:
+        if item.integrity_status != "no_issues_found":
+            warnings.append(
+                f"{item.evidence_id}: Integrity not cleared: "
+                f"{item.integrity_status}."
+            )
+
+    evidence = [
+        item for item in screening["accepted"]
+        if item.integrity_status == "no_issues_found"
+    ]
+
+    # Never give the agents blocked studies as background metadata.
+    cleared_papers = [
+        evidence_papers[item.evidence_id]
+        for item in evidence
+    ]
+
+    if not evidence:
+        return {
+            "status": "insufficient_evidence",
+            "report": None,
+            "total_included": len(approved_records),
+            "studies_with_evidence": 0,
+            "studies_without_evidence": len(approved_records),
+            "supported_claims": 0,
+            "unsupported_claims": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "total_tokens": 0,
+            "estimated_cost": 0.0,
+            "execution_logs": ["SLR synthesis skipped: no cleared evidence."],
+            "errors": list(dict.fromkeys(warnings))
+        }
 
     # STEP 2: Initialize shared agent state
     state = initialize_state(
@@ -179,7 +246,7 @@ def generate_literature_synthesis(
 
         "status": "research_completed",
 
-        "papers": review.included_papers,
+        "papers": cleared_papers,
 
         "evidence": evidence
 
@@ -202,7 +269,7 @@ def generate_literature_synthesis(
 
             "estimated_cost": state["estimated_cost"],
 
-            "errors": state["errors"],
+            "errors": list(dict.fromkeys(state["errors"] + warnings)),
 
             "execution_logs": state["execution_logs"]
 
@@ -227,7 +294,7 @@ def generate_literature_synthesis(
 
             "estimated_cost": state["estimated_cost"],
 
-            "errors": state["errors"],
+            "errors": list(dict.fromkeys(state["errors"] + warnings)),
 
             "execution_logs": state["execution_logs"]
 
@@ -329,6 +396,6 @@ def generate_literature_synthesis(
 
         "execution_logs": state["execution_logs"],
 
-        "errors": state["errors"]
+        "errors": list(dict.fromkeys(state["errors"] + warnings))
 
     }

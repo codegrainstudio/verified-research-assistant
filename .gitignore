@@ -44,3 +44,21 @@ Thumbs.db
 
 # Persistent workflow checkpoints
 data/checkpoints.sqlite3*
+
+# Local research library database
+data/research_library.sqlite3*
+
+# Private uploaded research documents
+data/uploads/
+
+# Private evaluation data
+data/evaluation/
+
+# Database temporary files
+*.db-*
+*.sqlite-*
+*.sqlite3-*
+
+# Test coverage files
+.coverage
+htmlcov/

@@ -1,5 +1,6 @@
 
 import requests
+from backend.core.http_client import retrying_get
 import re
 from html import unescape
 
@@ -71,13 +72,13 @@ def search_europe_pmc(
     }
 
     # Send API request
-    response = requests.get(
+    response = retrying_get(
         EUROPE_PMC_API_URL,
         params=params,
         headers={
             "User-Agent": "VerifiedResearchAssistant/1.0"
         },
-        timeout=60
+        timeout=(5, 25)
     )
 
     # Handle API rate limits
@@ -189,6 +190,7 @@ def search_europe_pmc(
             ),
 
             citation_count=item.get("citedByCount"),
+            citation_count_source="Europe PMC" if item.get("citedByCount") is not None else None,
             is_open_access=is_open_access,
 
             source="Europe PMC",
